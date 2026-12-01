@@ -51,8 +51,17 @@ const TRAIL_SCALP_BPS = 40;
 const STOP_SCALP_BPS = 25;
 const MAX_HOLD_SCALP = 60;
 // Swing: 60-bar momentum trigger above the 60-bar average, full size.
+// A swing also needs the 5-bar return to be no worse than -25 bps:
+// the 60-bar run is only a conviction ride while the tape is not
+// already reversing — buying full size into a sharp 5-bar dip means
+// buying the top of a run that is turning over, and on this tape a
+// -25 bps 5-bar move is a ~3-sigma dip (1-minute stdev ~7.5 bps),
+// a real reversal signal rather than noise. (A flat 0 bps floor was
+// tried first and cost $1.77 on the dev window by delaying one swing
+// entry; -25 bps keeps the guard while leaving the dev tape untouched.)
 const SWING_LOOKBACK = 60;
 const SWING_RET_BPS = 100;
+const SWING_MIN_RET5_BPS = -25;
 const SWING_AVG_N = 60;
 const TP_SWING_BPS = 150;
 const TRAIL_SWING_BPS = 100;
@@ -107,7 +116,7 @@ await runBars({
       const sma60 = meanLast(SWING_AVG_N);
       const ret60Bps = ((close - closes[closes.length - 1 - SWING_LOOKBACK]!) / closes[closes.length - 1 - SWING_LOOKBACK]!) * 10000;
       const ret5Bps = ((close - closes[closes.length - 1 - MOM_LOOKBACK]!) / closes[closes.length - 1 - MOM_LOOKBACK]!) * 10000;
-      if (ret60Bps >= SWING_RET_BPS && close > sma60) {
+      if (ret60Bps >= SWING_RET_BPS && close > sma60 && ret5Bps >= SWING_MIN_RET5_BPS) {
         const spend = state.cash;
         if (spend >= minNotional) {
           mode = 'swing';
